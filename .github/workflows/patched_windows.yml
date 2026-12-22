@@ -1,0 +1,28 @@
+name: Patched Windows build
+
+on:
+  push:
+    branches:
+      - arc-preview-2.5.4
+  workflow_dispatch:
+
+jobs:
+  build_windows:
+    name: Windows x64
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: windows-latest
+      arch: x64
+      compiler: clang
+    secrets: inherit
+  unit_tests_windows:
+    name: Windows x64 tests
+    needs: build_windows
+    uses: ./.github/workflows/unit_tests.yml
+    with:
+      os: windows-latest
+      artifact: ${{ github.sha }}-tests-windows-x64
