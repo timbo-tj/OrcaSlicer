@@ -7,6 +7,7 @@
 
 #include "PluginConfig.hpp"
 #include "PluginFsUtils.hpp"
+#include "PluginSettings.hpp"
 #include "PythonInterpreter.hpp"
 #include "PythonPluginBridge.hpp"
 #include "pluginTypes/resourceTexture/ResourceTexturePluginCapability.hpp"
@@ -410,6 +411,19 @@ bool load(const PluginDescriptor&                          descriptor,
                             << "Plugin capability '" << found.name << "' of plugin '" << descriptor.plugin_key
                             << "': has_config_ui() failed (" << ex.what() << "); falling back to the default JSON editor";
                         instance->set_config_ui_available(false);
+                    }
+
+                    // Optional and plugin-authored like has_config_ui() above: a faulty declaration only
+                    // costs the capability its settings page.
+                    try {
+                        if (const nlohmann::json declaration = instance->get_settings(); !declaration.is_null()) {
+                            if (type != PluginCapabilityType::SlicingPipeline)
+                                throw std::invalid_argument("get_settings(): only slicing-pipeline capabilities have a settings page");
+                            instance->set_settings(std::make_shared<const PluginSettings>(instance->identity(), declaration));
+                        }
+                    } catch (const std::exception& ex) {
+                        BOOST_LOG_TRIVIAL(warning) << "Plugin capability '" << found.name << "' of plugin '" << descriptor.plugin_key
+                                                   << "' gets no settings page: " << ex.what();
                     }
 
                     // ResourceTexture capabilities resolve their texture directory here, under the

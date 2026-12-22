@@ -3205,6 +3205,22 @@ void GUI_App::init_plugin_gui_wiring()
         PluginResourceTextures::instance().on_cap_deregister(capability);
         Slic3r::GUI::bump_texture_library_generation();
     });
+    // Plugins can declare settings, which the process tab shows on pages of their own.
+    const auto refresh_plugin_settings = []() {
+        if (wxTheApp == nullptr || wxGetApp().is_closing())
+            return;
+        wxGetApp().CallAfter([]() {
+            if (wxGetApp().is_closing())
+                return;
+            if (auto* tab = dynamic_cast<TabPrint*>(wxGetApp().get_tab(Preset::TYPE_PRINT)))
+                tab->refresh_plugin_settings();
+        });
+    };
+    plugin_mgr.subscribe_on_load_callback([refresh_plugin_settings](const std::string&) { refresh_plugin_settings(); });
+    plugin_mgr.subscribe_on_unload_callback([refresh_plugin_settings](const std::string&) { refresh_plugin_settings(); });
+    plugin_mgr.subscribe_on_capability_load_callback([refresh_plugin_settings](const PluginCapabilityId&) { refresh_plugin_settings(); });
+    plugin_mgr.subscribe_on_capability_unload_callback([refresh_plugin_settings](const PluginCapabilityId&) { refresh_plugin_settings(); });
+
     // Packs already loaded before this wiring, or in tests where no callback fires.
     PluginResourceTextures::instance().initial_sweep();
     Slic3r::GUI::bump_texture_library_generation();

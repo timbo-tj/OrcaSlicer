@@ -200,6 +200,20 @@ public:
         }
     }
 
+    // Hand-rolled for the same reason as get_default_config().
+    nlohmann::json get_settings() const override
+    {
+        pybind11::gil_scoped_acquire gil;
+        ORCA_PY_AUDIT_SCOPE();
+        try {
+            pybind11::function override = pybind11::get_override(static_cast<const Base*>(this), "get_settings");
+            return override ? ::Slic3r::py_to_json(override()) : Base::get_settings();
+        } catch (pybind11::error_already_set& err) {
+            ::Slic3r::log_python_exception_keep(err);
+            throw;
+        }
+    }
+
     void on_load() override
     {
         ORCA_PY_OVERRIDE_AUDITED([] {}, PYBIND11_OVERRIDE, void, Base, on_load);

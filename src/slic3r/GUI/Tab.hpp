@@ -45,6 +45,7 @@
 #include "ConfigManipulation.hpp"
 #include "OptionsGroup.hpp"
 #include "OptionStateRegistry.hpp"
+#include "PluginSettingsPage.hpp"
 #include "libslic3r/Preset.hpp"
 //BBS: GUI refactor
 #include "Notebook.hpp"
@@ -123,6 +124,8 @@ public:
 	bool		set_value(const t_config_option_key& opt_key, const boost::any& value);
 	// BBS. Add is_extruder_og parameter.
 	ConfigOptionsGroupShp	new_optgroup(const wxString& title, const wxString& icon = wxEmptyString, int noncommon_label_width = -1, bool is_extruder_og = false);
+	// Appends a group and connects it to the tab the page belongs to.
+	void		add_optgroup(ConfigOptionsGroupShp optgroup);
 	const ConfigOptionsGroupShp	get_optgroup(const wxString& title) const;
 
 	bool		set_item_colour(const wxColour *clr) {
@@ -588,12 +591,22 @@ public:
 	void		toggle_options() override;
 	void		update() override;
 	void		clear_pages() override;
+	void		init_options_list() override;
+	void		update_custom_dirty(std::vector<std::string> &dirty_options, std::vector<std::string> &nonsys_options) override;
+	// Brings the plugins' settings pages in line with the capabilities now loaded and enabled.
+	void		refresh_plugin_settings();
+	const std::vector<PluginSettingsPage>& plugin_settings() const { return m_plugin_settings; }
 	bool 		supports_printer_technology(const PrinterTechnology tech) const override { return tech == ptFFF; }
 	// Column of the extruder's variant in the per-variant process vectors, as the extruder switch
 	// selects it; -1 when the printer has no such extruder variant.
 	int			extruder_variant_index(int extruder_id, NozzleVolumeType nozzle_type);
 
 private:
+	void			add_plugin_settings_pages(const std::vector<PluginSettingsPtr>& loaded);
+	void			toggle_plugin_settings();
+
+	// Only on the tab of the process preset: plugin settings apply to the whole print.
+	std::vector<PluginSettingsPage> m_plugin_settings;
 	ogStaticText*	m_recommended_thin_wall_thickness_description_line = nullptr;
 	ogStaticText*	m_top_bottom_shell_thickness_explanation = nullptr;
 };

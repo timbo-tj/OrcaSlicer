@@ -706,6 +706,10 @@ set(SLIC3R_GUI_SOURCES
     plugin/PluginJsonPy.hpp
     plugin/PluginConfig.cpp
     plugin/PluginConfig.hpp
+    plugin/PluginSettings.cpp
+    plugin/PluginSettings.hpp
+    GUI/PluginSettingsPage.cpp
+    GUI/PluginSettingsPage.hpp
     plugin/PluginLoader.cpp
     plugin/PluginLoader.hpp
     plugin/PluginDescriptor.hpp

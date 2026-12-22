@@ -3567,6 +3567,88 @@ void TabPrint::build()
     //     optgroup->append_single_option_line(option);
 
     //     build_preset_description_line(optgroup.get());
+
+    if (m_type == Preset::TYPE_PRINT)
+        add_plugin_settings_pages(loaded_plugin_settings());
+}
+
+void TabPrint::add_plugin_settings_pages(const std::vector<PluginSettingsPtr>& loaded)
+{
+    for (const PluginSettingsPtr& settings : loaded) {
+        // Pages are looked up by title, so a plugin's may not repeat one.
+        const wxString name  = from_u8(settings->page());
+        wxString       title = name;
+        for (int n = 2; std::any_of(m_pages.begin(), m_pages.end(), [&title](const PageShp& page) { return page->title() == title; }); ++n)
+            title = name + wxString::Format(" %d", n);
+
+        auto page   = add_options_page(title, "custom-gcode_other");
+        auto values = std::make_shared<PluginSettingsConfig>(settings->resolve(*m_config));
+        for (const PluginSettings::Group& group : settings->groups()) {
+            auto optgroup = std::make_shared<PluginOptionsGroup>(page->parent(), from_u8(group.title), L"param_advanced", settings, values, m_config);
+            page->add_optgroup(optgroup);
+            for (const PluginSettings::Setting& setting : group.settings)
+                optgroup->append_single_option_line(setting.option_id);
+        }
+        m_plugin_settings.push_back({settings, values, page});
+    }
+}
+
+void TabPrint::refresh_plugin_settings()
+{
+    const std::vector<PluginSettingsPtr> loaded = loaded_plugin_settings();
+    if (std::equal(loaded.begin(), loaded.end(), m_plugin_settings.begin(), m_plugin_settings.end(),
+                   [](const PluginSettingsPtr& settings, const PluginSettingsPage& shown) { return settings == shown.settings; }))
+        return;
+
+    for (const PluginSettingsPage& shown : m_plugin_settings) {
+        if (m_active_page == shown.page.get()) {
+            clear_pages();
+            m_active_page = nullptr;
+        }
+        m_pages.erase(std::find(m_pages.begin(), m_pages.end(), shown.page));
+    }
+    m_plugin_settings.clear();
+
+    add_plugin_settings_pages(loaded);
+    init_options_list();
+    wxGetApp().sidebar().update_searcher();
+    // Rebuilds the list of pages, which also opens another one when the page on screen is gone.
+    update_visibility();
+    update_changed_ui();
+}
+
+void TabPrint::toggle_plugin_settings()
+{
+    for (const PluginSettingsPage& shown : m_plugin_settings) {
+        const PluginSettingsConfig values    = shown.settings->resolve(*m_config);
+        const std::string&         switch_id = shown.settings->switch_id();
+        const bool                 on        = shown.settings->is_active(*m_config);
+        for (const PluginSettings::Group& group : shown.settings->groups())
+            for (const PluginSettings::Setting& setting : group.settings) {
+                toggle_line(setting.option_id, shown.settings->is_visible(setting, values));
+                if (setting.option_id != switch_id)
+                    toggle_option(setting.option_id, on, -1, on ? wxString() : _L("Turn the plugin on to change this setting."));
+            }
+    }
+}
+
+void TabPrint::init_options_list()
+{
+    Tab::init_options_list();
+    for (const PluginSettingsPage& shown : m_plugin_settings)
+        for (const std::string& id : shown.settings->def().keys())
+            m_options_list.emplace(id, m_opt_status_value);
+}
+
+// The preset stores each plugin's settings as one text, so tell which of them changed.
+void TabPrint::update_custom_dirty(std::vector<std::string> &dirty_options, std::vector<std::string> &nonsys_options)
+{
+    const Preset* parent = m_presets->get_selected_preset_parent();
+    for (const PluginSettingsPage& shown : m_plugin_settings) {
+        append(dirty_options, shown.settings->diff(m_presets->get_selected_preset().config, *m_config));
+        if (parent != nullptr)
+            append(nonsys_options, shown.settings->diff(parent->config, *m_config));
+    }
 }
 
 // Reload current config (aka presets->edited_preset->config) into the UI fields.
@@ -3604,6 +3686,7 @@ void TabPrint::toggle_options()
     }
 
     m_config_manipulation.toggle_print_fff_options(m_config, int(intptr_t(m_extruder_switch->GetClientData())), m_type < Preset::TYPE_COUNT);
+    toggle_plugin_settings();
 
     if (m_type == Preset::TYPE_PLATE) {
         const auto &printer_config = m_preset_bundle->printers.get_edited_preset().config;
@@ -9809,10 +9892,16 @@ ConfigOptionsGroupShp Page::new_optgroup(const wxString &title, const wxString &
     //! config_ have to be "right"
     ConfigOptionsGroupShp optgroup  = is_extruder_og ? std::make_shared<ExtruderOptionsGroup>(m_parent, title, icon, m_config, true) // ORCA: add support for icons
         : std::make_shared<ConfigOptionsGroup>(m_parent, title, icon, m_config, true);
-    optgroup->split_multi_line     = this->m_split_multi_line;
-    optgroup->option_label_at_right = this->m_option_label_at_right;
     if (noncommon_label_width >= 0)
         optgroup->label_width = noncommon_label_width;
+    add_optgroup(optgroup);
+    return optgroup;
+}
+
+void Page::add_optgroup(ConfigOptionsGroupShp optgroup)
+{
+    optgroup->split_multi_line      = this->m_split_multi_line;
+    optgroup->option_label_at_right = this->m_option_label_at_right;
 
 //BBS: GUI refactor
 /*#ifdef __WXOSX__
@@ -9854,9 +9943,7 @@ ConfigOptionsGroupShp Page::new_optgroup(const wxString &title, const wxString &
         ctrl->SetBitmap(reinterpret_cast<ScalableBitmap*>(ctrl->GetClientData())->bmp());
     };
 
-    m_optgroups.push_back(optgroup);
-
-    return optgroup;
+    m_optgroups.push_back(std::move(optgroup));
 }
 
 const ConfigOptionsGroupShp Page::get_optgroup(const wxString& title) const

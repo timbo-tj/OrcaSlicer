@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - arc-preview-2.5.4
+      - plugin-settings-2.5.4
   workflow_dispatch:
 
 jobs:

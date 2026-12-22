@@ -493,6 +493,18 @@ void bind_python_api(pybind11::module_& m)
             "its own defaults on read. Override it to write an explicit starting config instead.\n"
             "Calling it returns that config as a JSON string.")
         .def(
+            "get_settings",
+            [](const PluginCapabilityInterface& self) { return self.get_settings().dump(); },
+            "Override to give a slicing-pipeline capability its own page in the process settings.\n"
+            "Return a dict: \"page\" is the page's title, \"groups\" a list of {\"title\", \"settings\"},\n"
+            "and \"switch\" optionally the key of the bool setting that turns the capability on;\n"
+            "turning it on also selects the capability in the preset. Each setting is a dict with\n"
+            "\"key\", \"label\", \"type\" (bool, int, float, percent, string or select) and \"default\",\n"
+            "and optionally \"unit\", \"min\", \"max\", \"tooltip\", \"level\" (simple, advanced or expert),\n"
+            "\"options\" ([value, label] pairs, for select) and \"visible_when\" ({key: [values]}).\n"
+            "The values are this capability's config: read them with get_config(). Called once, when\n"
+            "the plugin loads. Calling it returns the declaration as a JSON string.")
+        .def(
             "get_config",
             [](const PluginCapabilityInterface& self) {
                 nlohmann::json config = capability_get_config(self);

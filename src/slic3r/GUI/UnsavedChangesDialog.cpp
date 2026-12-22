@@ -26,6 +26,7 @@
 #include <set>
 #include <iterator>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include <boost/algorithm/string.hpp>
@@ -60,6 +61,7 @@
 #include "GUI_App.hpp"
 #include "OptionsGroup.hpp"
 #include "Plater.hpp"
+#include "PluginSettingsPage.hpp"
 #include "Tab.hpp"
 #include "ExtraRenderers.hpp"
 #include "wxExtensions.hpp"
@@ -1942,6 +1944,8 @@ void UnsavedChangesDialog::update_tree(Preset::Type type, PresetCollection* pres
             //PresetItem pi = {opt_key, type, 1983};
             //m_presetitems.push_back()
             PresetItem pi = {type, opt_key, category, option.group_local, label, get_string_value(opt_key, old_config), get_string_value(opt_key, new_config)};
+            if (opt_key == Preset::plugin_overrides_key(Preset::TYPE_PRINT))
+                std::tie(pi.old_value, pi.new_value) = plugin_settings_changes(old_config, new_config);
             pi.has_icon = value_clips(pi.old_value) || value_clips(pi.new_value);
             pi.extruder_id = row_extruder_id;
             m_presetitems.push_back(pi);
@@ -2488,6 +2492,8 @@ void DiffPresetDialog::update_tree()
         for (const std::string& opt_key : dirty_options) {
             wxString left_val = get_string_value(opt_key, left_config);
             wxString right_val = get_string_value(opt_key, right_congig);
+            if (opt_key == Preset::plugin_overrides_key(Preset::TYPE_PRINT))
+                std::tie(left_val, right_val) = plugin_settings_changes(left_config, right_congig);
 
             const std::string lookup_key = get_pure_opt_key(opt_key);
             Search::Option option = index.get_option(lookup_key, get_full_label(lookup_key, left_config), type);

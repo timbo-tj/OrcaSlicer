@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +13,8 @@
 #include <libslic3r/LifecycleEvents.hpp>
 
 namespace Slic3r {
+
+class PluginSettings;
 
 enum class PluginCapabilityType { PrinterConnection = 0, Pages, Analysis, Importer, Exporter, Visualization, Script, SlicingPipeline, ResourceTexture, Unknown };
 
@@ -168,6 +171,10 @@ public:
     // every field present). The host neither invents nor validates this value.
     virtual nlohmann::json get_default_config() const { return nlohmann::json::object(); }
 
+    // The settings the capability shows on a page of its own in the process settings, declared as
+    // PluginSettings describes. Null means none. Only slicing-pipeline capabilities have such a page.
+    virtual nlohmann::json get_settings() const { return nullptr; }
+
     virtual void on_load() {}
     virtual void on_unload() {}
     virtual void on_cancelled() {}
@@ -204,6 +211,10 @@ public:
     bool config_ui_available() const { return m_config_ui_available; }
     void set_config_ui_available(bool available) { m_config_ui_available = available; }
 
+    // The declared settings (get_settings()), parsed once at materialization. Null when there are none.
+    std::shared_ptr<const PluginSettings> settings() const { return m_settings; }
+    void set_settings(std::shared_ptr<const PluginSettings> settings) { m_settings = std::move(settings); }
+
     // The owning package (PluginDescriptor::plugin_key), the canonical runtime id. Also scopes
     // filesystem enforcement for trampoline calls.
     void set_audit_plugin_key(std::string key) { m_audit_plugin_key = std::move(key); }
@@ -218,6 +229,7 @@ private:
     PluginCapabilityType m_type = PluginCapabilityType::Unknown;
     std::atomic<bool> m_enabled{true};
     bool m_config_ui_available = false;
+    std::shared_ptr<const PluginSettings> m_settings;
     std::string m_audit_plugin_key;
 
     mutable std::atomic<int> m_refs{0};
