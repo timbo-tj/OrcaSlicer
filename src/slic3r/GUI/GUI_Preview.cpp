@@ -369,6 +369,16 @@ void Preview::reload_print(bool only_gcode)
     m_only_gcode = only_gcode;
 }
 
+void Preview::hold_layers()
+{
+    // While a slice is under way the slider is empty, and the layers held before it are still the ones wanted.
+    if (m_loaded_print == nullptr)
+        return;
+    IMSlider* slider = m_canvas->get_gcode_viewer().get_layers_slider();
+    m_held_layers = HeldLayers{m_loaded_print, slider->GetLowerValueD(), slider->GetHigherValueD(),
+                               slider->is_lower_at_min(), slider->is_higher_at_max()};
+}
+
 void Preview::refresh_belt_view()
 {
     // Re-run the G-code preview conversion so the belt "designed view" toggle takes effect
@@ -496,6 +506,16 @@ static int find_close_layer_idx(const std::vector<double> &zs, double &z, double
     return -1;
 }
 
+static int nearest_layer_idx(const std::vector<double>& zs, double z)
+{
+    const auto above = std::lower_bound(zs.begin(), zs.end(), z);
+    if (above == zs.begin())
+        return 0;
+    if (above == zs.end() || z - *(above - 1) < *above - z)
+        return int(above - zs.begin()) - 1;
+    return int(above - zs.begin());
+}
+
 void Preview::update_layers_slider_mode()
 {
     //    true  -> single-extruder printer profile OR
@@ -580,7 +600,13 @@ void Preview::update_layers_slider(const std::vector<double>& layers_z, bool kee
 
     int idx_low  = 0;
     int idx_high = m_layers_slider->GetMaxValue();
-    if (!layers_z.empty()) {
+    if (m_held_layers && m_held_layers->print == m_process->fff_print() && !layers_z.empty()) {
+        // The re-slice may have moved every layer a little, so the nearest ones take their place.
+        if (!m_held_layers->from_first)
+            idx_low = nearest_layer_idx(layers_z, m_held_layers->z_low);
+        if (!m_held_layers->to_last)
+            idx_high = nearest_layer_idx(layers_z, m_held_layers->z_high);
+    } else if (!layers_z.empty()) {
         if (!snap_to_min) {
             int idx_new = find_close_layer_idx(layers_z, z_low, epsilon() /*1e-6*/);
             if (idx_new != -1) idx_low = idx_new;
@@ -591,6 +617,7 @@ void Preview::update_layers_slider(const std::vector<double>& layers_z, bool kee
         }
     }
     m_layers_slider->SetSelectionSpan(idx_low, idx_high);
+    m_held_layers.reset();
 
     auto curr_plate = wxGetApp().plater()->get_partplate_list().get_curr_plate();
     auto curr_print_seq = curr_plate->get_real_print_seq();

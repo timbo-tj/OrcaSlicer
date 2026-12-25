@@ -3583,6 +3583,7 @@ void TabPrint::add_plugin_settings_pages(const std::vector<PluginSettingsPtr>& l
 
         auto page   = add_options_page(title, "custom-gcode_other");
         auto values = std::make_shared<PluginSettingsConfig>(settings->resolve(*m_config));
+        page->new_optgroup(L("Live preview"), L"param_advanced")->append_line(live_reslice_line());
         for (const PluginSettings::Group& group : settings->groups()) {
             auto optgroup = std::make_shared<PluginOptionsGroup>(page->parent(), from_u8(group.title), L"param_advanced", settings, values, m_config);
             page->add_optgroup(optgroup);

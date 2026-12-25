@@ -3329,6 +3329,14 @@ std::map<ObjectID, unsigned int> getObjectExtruderMap(const Print& print) {
     return objectExtruderMap;
 }
 
+void Print::restart_interrupted_pass()
+{
+    std::scoped_lock<std::mutex> lock(this->state_mutex());
+    this->invalidate_all_steps_without_cancel();
+    for (PrintObject *object : m_objects)
+        object->invalidate_all_steps_without_cancel();
+}
+
 // Slicing process, running at a background thread.
 void Print::process(long long *time_cost_with_cache, bool use_cache)
 {
@@ -3340,6 +3348,10 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         const auto* sp = this->config().option<ConfigOptionStrings>("slicing_pipeline_plugin");
         m_pipeline_plugin_active = s_slicing_pipeline_hook_fn && sp && !sp->values.empty();
     }
+    ScopeGuard restart_if_interrupted([this, exceptions = std::uncaught_exceptions()]() {
+        if (m_pipeline_plugin_active && std::uncaught_exceptions() > exceptions)
+            this->restart_interrupted_pass();
+    });
 
     name_tbb_thread_pool_threads_set_locale();
 

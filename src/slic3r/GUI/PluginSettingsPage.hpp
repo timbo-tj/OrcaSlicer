@@ -42,6 +42,10 @@ private:
     DynamicPrintConfig*                   m_preset;
 };
 
+// A row with a switch for re-slicing on every change. It is the application's "Auto slice after changes"
+// preference, put next to the settings it helps to try out.
+Line live_reslice_line();
+
 // The plugin settings that differ between two process presets, as "label: value" lines for each side.
 // When the stored configs differ in something no loaded plugin declares, the stored text itself.
 std::pair<wxString, wxString> plugin_settings_changes(const DynamicPrintConfig& lhs, const DynamicPrintConfig& rhs);

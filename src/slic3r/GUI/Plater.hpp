@@ -504,6 +504,8 @@ public:
 
     void reload_paint_after_background_process_apply();
     bool is_preview_shown() const;
+    // Re-slices the current plate if the preview is open and "Auto slice after changes" is on.
+    void schedule_auto_reslice();
     bool is_preview_loaded() const;
     bool is_view3D_shown() const;
 

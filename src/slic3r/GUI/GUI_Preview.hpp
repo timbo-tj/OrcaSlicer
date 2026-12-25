@@ -108,6 +108,17 @@ class Preview : public wxPanel
     //bool m_loaded { false };
     //BBS: add logic for preview print
     const Slic3r::PrintBase* m_loaded_print { nullptr };
+
+    // The layers on view when an automatic re-slice of `print` began, for its result to be shown at.
+    struct HeldLayers
+    {
+        const Slic3r::PrintBase* print;
+        double                   z_low;
+        double                   z_high;
+        bool                     from_first;
+        bool                     to_last;
+    };
+    std::optional<HeldLayers> m_held_layers;
     //BBS: add only gcode mode
     bool m_only_gcode { false };
     bool m_reload_paint_after_background_process_apply{false};
@@ -159,6 +170,8 @@ public:
 
     //BBS: add m_loaded_print logic
     bool is_loaded() const { return (m_loaded_print != nullptr); }
+    // Shows the next slice of the current plate at the layers on view now, by height.
+    void hold_layers();
     //BBS
     void on_tick_changed(CustomGCode::Type type);
 

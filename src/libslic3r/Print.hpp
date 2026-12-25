@@ -1496,6 +1496,10 @@ private:
 
     static SlicingPipelineHookFn s_slicing_pipeline_hook_fn;
     bool m_pipeline_plugin_active { false };
+    // Makes the next process() start over. Called on the worker thread when a pass with a pipeline plugin was
+    // interrupted: a step counts as done before its hook ran, and a plugin may keep the layers in an
+    // intermediate state from one of its steps to the next.
+    void restart_interrupted_pass();
     void run_pipeline_hook(SlicingPipelineStepPlugin step, const PrintObject* object) {
         if (m_pipeline_plugin_active && s_slicing_pipeline_hook_fn)
             s_slicing_pipeline_hook_fn(*this, object, step);

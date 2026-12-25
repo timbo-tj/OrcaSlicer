@@ -2,7 +2,11 @@
 
 #include "ConfigValueFormatter.hpp"
 #include "GUI.hpp"
+#include "GUI_App.hpp"
 #include "I18N.hpp"
+#include "Plater.hpp"
+#include "Widgets/CheckBox.hpp"
+#include "Widgets/Label.hpp"
 #include "libslic3r/Preset.hpp"
 
 namespace Slic3r {
@@ -49,6 +53,33 @@ void PluginOptionsGroup::commit(const std::string& opt_key)
     // state, the plugins manifest, invalidating the slice) works as for any other setting.
     for (const std::string& key : m_settings->store(*m_preset, m_get_initial_config(), *m_values, opt_key))
         OptionsGroup::on_change_OG(key, boost::any());
+}
+
+Line live_reslice_line()
+{
+    Line line{wxEmptyString, wxEmptyString};
+    line.full_width = 1;
+    line.widget     = [](wxWindow* parent) {
+        auto checkbox = new ::CheckBox(parent);
+        checkbox->SetValue(wxGetApp().app_config->get_bool("auto_slice_after_change"));
+        auto label = new Label(parent, Label::Body_14, _L("Re-slice after every change while the preview is open"));
+        const wxString tooltip = _L("Every settings page shares this switch. It is \"Auto slice after changes\" in the Preferences, "
+                                    "where you can also set how long to wait after a change.");
+        checkbox->SetToolTip(tooltip);
+        label->SetToolTip(tooltip);
+        checkbox->Bind(wxEVT_TOGGLEBUTTON, [checkbox](wxCommandEvent& event) {
+            wxGetApp().app_config->set_bool("auto_slice_after_change", checkbox->GetValue());
+            wxGetApp().app_config->save();
+            wxGetApp().plater()->schedule_auto_reslice();
+            event.Skip();
+        });
+
+        auto sizer = new wxBoxSizer(wxHORIZONTAL);
+        sizer->Add(checkbox, 0, wxALIGN_CENTER_VERTICAL);
+        sizer->Add(label, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, wxGetApp().em_unit());
+        return sizer;
+    };
+    return line;
 }
 
 std::pair<wxString, wxString> plugin_settings_changes(const DynamicPrintConfig& lhs, const DynamicPrintConfig& rhs)

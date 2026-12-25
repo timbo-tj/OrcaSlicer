@@ -11163,6 +11163,8 @@ void Plater::priv::schedule_auto_reslice_if_needed()
     if (plate == nullptr || !plate->has_printable_instances())
         return;
 
+    preview->hold_layers();
+
     if (background_process.running() || m_is_slicing) {
         // Remember to restart once the current slice stops and cancel it now.
         auto_reslice_after_cancel = true;
@@ -19166,6 +19168,7 @@ void Plater::reload_paint_after_background_process_apply() {
 }
 
 bool Plater::is_preview_shown() const { return p->is_preview_shown(); }
+void Plater::schedule_auto_reslice() { p->schedule_auto_reslice_if_needed(); }
 bool Plater::is_preview_loaded() const { return p->is_preview_loaded(); }
 bool Plater::is_view3D_shown() const { return p->is_view3D_shown(); }
 

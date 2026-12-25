@@ -102,6 +102,9 @@ void install_slicing_pipeline_hook()
                         throw SlicingError(GUI::format(_u8L("Slicing pipeline plugin '%1%' error: %2%"),
                                                        ref.capability_name, ex.what()));
                     }
+                    // A plugin that saw the cancellation returned early, so whatever it reports is moot.
+                    if (print.canceled())
+                        throw CanceledException();
                     if (r.status == PluginResult::FatalError)
                         throw SlicingError(GUI::format(_u8L("Slicing pipeline plugin '%1%' error: %2%"),
                                                        ref.capability_name, r.message));
